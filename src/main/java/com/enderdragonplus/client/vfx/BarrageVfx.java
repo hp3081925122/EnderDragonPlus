@@ -94,7 +94,7 @@ public final class BarrageVfx extends VfxInstance {
             Vec3 from = this.positions[i];
             Vec3 to = from.add(this.velocities[i]);
             if (this.simAge > 3) {
-                BlockHitResult hit = Minecraft.getInstance().level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, (net.minecraft.world.entity.Entity) null));
+                BlockHitResult hit = Minecraft.getInstance().level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
                 if (hit.getType() != HitResult.Type.MISS) {
                     this.alive[i] = false;
                     VfxManager.add(new ShockwaveVfx(hit.getLocation(), 2.2F, 10, this.color, false));

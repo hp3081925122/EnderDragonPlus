@@ -13,6 +13,14 @@ neoForge {
     runs {
         client {
             client()
+            systemProperty 'edp.autoShowcase', 'true'
+            systemProperty 'edp.autoRecord', 'true'
+            programArgument '--width'
+            programArgument '1920'
+            programArgument '--height'
+            programArgument '1080'
+            programArgument '--quickPlaySingleplayer'
+            programArgument 'edp_showcase'
         }
         server {
             server()

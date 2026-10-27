@@ -4,9 +4,11 @@ import com.enderdragonplus.EnderDragonPlus;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,6 +19,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @EventBusSubscriber(modid = EnderDragonPlus.MODID)
 public final class ShowcaseCommand {
+    public static final String AUTO_PROPERTY = "edp.autoShowcase";
+    private static final int AUTO_DELAY_TICKS = 200;
+    private static boolean autoStarted;
+    private static int autoWait;
+
     private ShowcaseCommand() {
     }
 
@@ -69,6 +76,29 @@ public final class ShowcaseCommand {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         ShowcaseDirector.tickActive();
+        autoStart(event.getServer());
+    }
+
+    private static void autoStart(MinecraftServer server) {
+        if (autoStarted || !Boolean.getBoolean(AUTO_PROPERTY)) {
+            return;
+        }
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
+        if (players.isEmpty()) {
+            autoWait = 0;
+            return;
+        }
+        autoWait++;
+        if (autoWait < AUTO_DELAY_TICKS) {
+            return;
+        }
+        autoStarted = true;
+        ServerPlayer player = players.get(0);
+        if (ShowcaseDirector.startScene(player, false)) {
+            EnderDragonPlus.LOGGER.info("Auto showcase scene started for {}", player.getName().getString());
+        } else {
+            EnderDragonPlus.LOGGER.warn("Auto showcase scene failed to summon the dragon");
+        }
     }
 
     @SubscribeEvent

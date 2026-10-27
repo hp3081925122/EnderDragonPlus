@@ -230,7 +230,9 @@ public final class DragonBrain {
 
     public List<LivingEntity> combatTargets() {
         if (this.showcase) {
-            return this.level().getEntitiesOfClass(LivingEntity.class, this.dragon.getBoundingBox().inflate(SHOWCASE_RANGE), e -> e.isAlive() && e.getTags().contains(SHOWCASE_TAG));
+            List<LivingEntity> targets = new ArrayList<>(this.level().getPlayers(p -> p.isAlive() && !p.isSpectator() && p.distanceToSqr(this.dragon) < SHOWCASE_RANGE * SHOWCASE_RANGE * 4.0));
+            targets.addAll(this.level().getEntitiesOfClass(LivingEntity.class, this.dragon.getBoundingBox().inflate(SHOWCASE_RANGE), e -> e.isAlive() && e.getTags().contains(SHOWCASE_TAG)));
+            return targets;
         }
         return new ArrayList<>(this.combatPlayers());
     }

@@ -56,6 +56,7 @@ public final class ShowcaseClient {
             lookPos = null;
             shot = ShowcaseDirector.SHOT_WIDE;
             captionAge = -1;
+            ShowcaseRecorder.start();
         } else if (action == ShowcaseDirector.ACTION_STOP) {
             stop();
         } else if (action == ShowcaseDirector.ACTION_CAPTION) {
@@ -69,8 +70,7 @@ public final class ShowcaseClient {
     }
 
     private static void stop() {
-        if (active) {
-        }
+        ShowcaseRecorder.stop();
         active = false;
         captionAge = -1;
     }

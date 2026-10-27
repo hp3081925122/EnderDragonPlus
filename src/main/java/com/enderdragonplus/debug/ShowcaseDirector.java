@@ -26,6 +26,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.phases.DragonPhaseInstance;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -55,13 +56,9 @@ public final class ShowcaseDirector {
     private static final double SPAWN_MAX = 44.0;
     private static final int GAP = 30;
     private static final int STEP_TIMEOUT = 900;
-    private static final int SCENE_MOB_CAP = 160;
-    private static final int SCENE_BURST = 60;
-    private static final double SCENE_SPAWN_MIN = 14.0;
-    private static final double SCENE_SPAWN_MAX = 48.0;
-    private static final double SCENE_ALTITUDE = 30.0;
-    private static final double ANCHOR_RANGE = 36.0;
-    private static final double ANCHOR_HEIGHT = 12.0;
+    private static final double SCENE_ALTITUDE = 22.0;
+    private static final double ANCHOR_RANGE = 12.0;
+    private static final double ANCHOR_HEIGHT = 6.0;
     private static final double CLEAR_RADIUS = 128.0;
     private static final Set<SkillType> FREE_ROAM = EnumSet.of(SkillType.RIFT_DASH, SkillType.CATACLYSM_DIVE);
     private static final EntityType<?>[] MOBS = {
@@ -78,6 +75,7 @@ public final class ShowcaseDirector {
     private final boolean captions;
     private final GameType previousMode;
     private final boolean previousLoot;
+    private final boolean previousInvulnerable;
     private final List<int[]> steps = new ArrayList<>();
     private final List<SkillType> skills = new ArrayList<>();
     private int index;
@@ -97,6 +95,7 @@ public final class ShowcaseDirector {
         this.captions = captions;
         this.previousMode = player.gameMode.getGameModeForPlayer();
         this.previousLoot = player.serverLevel().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT);
+        this.previousInvulnerable = player.isInvulnerable();
         this.steps.add(new int[]{STEP_WAIT, 120});
         this.addSkills(SkillType.VOID_BREATH, SkillType.METEOR, SkillType.RIFT_DASH, SkillType.VOID_RUPTURE, SkillType.WING_BLADES);
         this.steps.add(new int[]{STEP_STAGE, 2});
@@ -144,20 +143,27 @@ public final class ShowcaseDirector {
     public static boolean startScene(ServerPlayer player, boolean captions) {
         replaceActive();
         ServerLevel level = player.serverLevel();
-        clearArena(level, player);
-        Vec3 anchor = new Vec3(player.getX(), player.getY() + SCENE_ALTITUDE, player.getZ());
         EnderDragon dragon = EntityType.ENDER_DRAGON.create(level);
         if (dragon == null) {
             return false;
         }
+        Vec3 center = ((DragonBrainHolder) dragon).edp$getBrain().arenaCenter();
+        clearArena(level, center);
+        Vec3 anchor = center.add(0.0, SCENE_ALTITUDE, 0.0);
         dragon.moveTo(anchor.x, anchor.y, anchor.z, player.getYRot() + 180.0F, 0.0F);
         ((DragonBrainHolder) dragon).edp$getBrain().markEnhanced();
         level.addFreshEntity(dragon);
         ShowcaseDirector director = new ShowcaseDirector(player, dragon, captions);
         director.scene = true;
         director.anchor = anchor;
+        player.setInvulnerable(true);
         activate(director);
-        director.spawnBurst(level);
+        double dx = anchor.x - player.getX();
+        double dz = anchor.z - player.getZ();
+        float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+        float pitch = (float) -Math.toDegrees(Math.atan2(anchor.y - player.getEyeY(), Math.max(Math.hypot(dx, dz), 1.0)));
+        player.connection.teleport(player.getX(), player.getY(), player.getZ(), yaw, pitch);
+        EnderDragonPlus.LOGGER.info("Showcase scene anchored above podium at {}", anchor);
         return true;
     }
 
@@ -182,8 +188,8 @@ public final class ShowcaseDirector {
         director.send(data);
     }
 
-    private static void clearArena(ServerLevel level, ServerPlayer player) {
-        AABB box = player.getBoundingBox().inflate(CLEAR_RADIUS);
+    private static void clearArena(ServerLevel level, Vec3 center) {
+        AABB box = new AABB(center, center).inflate(CLEAR_RADIUS);
         for (Entity entity : level.getEntities(EntityTypeTest.forClass(Entity.class), box, ShowcaseDirector::isClearable)) {
             entity.discard();
         }
@@ -238,7 +244,10 @@ public final class ShowcaseDirector {
         }
         level.getGameRules().getRule(GameRules.RULE_DOMOBLOOT).set(this.previousLoot, level.getServer());
         if (!this.player.isRemoved()) {
-            this.player.setGameMode(this.previousMode);
+            if (!this.scene) {
+                this.player.setGameMode(this.previousMode);
+            }
+            this.player.setInvulnerable(this.previousInvulnerable);
             this.player.sendSystemMessage(Component.literal("展示结束（" + reason + "），召唤的末影龙与小怪已清理"));
         }
         CompoundTag data = new CompoundTag();
@@ -255,7 +264,9 @@ public final class ShowcaseDirector {
         if (this.scene) {
             this.keepAnchor();
         }
-        this.spawnMobs();
+        if (!this.scene) {
+            this.spawnMobs();
+        }
         if (this.index >= this.steps.size()) {
             this.stop("finished");
             return;
@@ -293,6 +304,10 @@ public final class ShowcaseDirector {
         if (this.freeRoam) {
             return;
         }
+        DragonPhaseInstance phase = this.dragon.getPhaseManager().getCurrentPhase();
+        if (!(phase instanceof SkillPhase) && phase.getPhase() != EnderDragonPhase.HOVERING) {
+            this.dragon.getPhaseManager().setPhase(EnderDragonPhase.HOVERING);
+        }
         double dx = this.dragon.getX() - this.anchor.x;
         double dz = this.dragon.getZ() - this.anchor.z;
         double horizontal = Math.hypot(dx, dz);
@@ -320,7 +335,7 @@ public final class ShowcaseDirector {
         if (target == null) {
             this.timer++;
             if (this.timer > 200) {
-                EnderDragonPlus.LOGGER.warn("Showcase skipped {} because no mob target was found", type);
+                EnderDragonPlus.LOGGER.warn("Showcase skipped {} because no target was found", type);
                 this.next();
             }
             return;
@@ -373,22 +388,11 @@ public final class ShowcaseDirector {
         return best;
     }
 
-    private void spawnBurst(ServerLevel level) {
-        for (int i = 0; i < SCENE_BURST; i++) {
-            this.spawnOne(level, SCENE_SPAWN_MIN, SCENE_SPAWN_MAX);
-        }
-    }
-
     private void spawnMobs() {
         ServerLevel level = this.player.serverLevel();
         int cap = MOB_CAP;
         double min = SPAWN_MIN;
         double max = SPAWN_MAX;
-        if (this.scene) {
-            cap = SCENE_MOB_CAP;
-            min = SCENE_SPAWN_MIN;
-            max = SCENE_SPAWN_MAX;
-        }
         if (this.ticks % 20 == 1) {
             this.mobCount = level.getEntitiesOfClass(Mob.class, new AABB(this.dragon.blockPosition()).inflate(160.0, 128.0, 160.0), e -> e.getTags().contains(DragonBrain.SHOWCASE_TAG)).size();
         }
@@ -423,9 +427,6 @@ public final class ShowcaseDirector {
     }
 
     private boolean validGround(int y) {
-        if (this.scene) {
-            return true;
-        }
         double reference = this.brain.arenaCenter().y;
         return y <= reference + 8.0 && y >= reference - 20.0;
     }
