@@ -255,11 +255,9 @@ public final class Draw {
         float b = (rgb & 255) / 255.0F;
         if (shaderMode) {
             shaderVc.addVertex(shaderMatrix, (float) (x - cx), (float) (y - cy), (float) (z - cz))
-                    .setColor(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F))
                     .setUv(u, v)
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(LightTexture.FULL_BRIGHT)
-                    .setNormal(nx, ny, nz);
+                    .setColor(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F))
+                    .setLight(LightTexture.FULL_BRIGHT);
             return;
         }
         VertexConsumer c = buffer.addVertex((float) (x - cx), (float) (y - cy), (float) (z - cz)).setUv(u, v).setColor(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F));
