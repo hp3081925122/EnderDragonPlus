@@ -20,6 +20,14 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.joml.Matrix4f;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 
 public final class Draw {
     private static long terrainFrame = Long.MIN_VALUE;
@@ -127,6 +135,11 @@ public final class Draw {
     private static Vec3 camPos = Vec3.ZERO;
     private static Vec3 camRight = new Vec3(1.0, 0.0, 0.0);
     private static Vec3 camUp = new Vec3(0.0, 1.0, 0.0);
+    private static boolean shaderMode;
+    private static Matrix4f shaderMatrix;
+    private static MultiBufferSource.BufferSource shaderSource;
+    private static VertexConsumer shaderVc;
+    private static final Set<RenderType> SHADER_USED = new LinkedHashSet<>();
 
     private Draw() {
     }
@@ -156,7 +169,37 @@ public final class Draw {
         };
     }
 
+    public static void beginShaderFrame(Matrix4f pose) {
+        shaderMode = true;
+        shaderMatrix = pose;
+        shaderSource = Minecraft.getInstance().renderBuffers().bufferSource();
+        SHADER_USED.clear();
+    }
+
+    public static void endShaderFrame() {
+        if (shaderSource != null) {
+            for (RenderType type : SHADER_USED) {
+                shaderSource.endBatch(type);
+            }
+        }
+        SHADER_USED.clear();
+        shaderVc = null;
+        shaderSource = null;
+        shaderMatrix = null;
+        shaderMode = false;
+    }
+
     public static boolean begin(Material material) {
+        if (shaderMode) {
+            if (material == Material.DISTORT) {
+                return false;
+            }
+            current = material;
+            RenderType type = material.additive ? ShaderCompat.additive(ShaderCompat.WHITE) : ShaderCompat.translucent(ShaderCompat.WHITE);
+            SHADER_USED.add(type);
+            shaderVc = shaderSource.getBuffer(type);
+            return true;
+        }
         if (shaderOf(material) == null) {
             return false;
         }
@@ -174,6 +217,10 @@ public final class Draw {
     }
 
     public static void end(float a, float b, float c, float d) {
+        if (shaderMode) {
+            shaderVc = null;
+            return;
+        }
         MeshData mesh = buffer.build();
         buffer = null;
         if (mesh == null) {
@@ -206,6 +253,15 @@ public final class Draw {
         float r = ((rgb >> 16) & 255) / 255.0F;
         float g = ((rgb >> 8) & 255) / 255.0F;
         float b = (rgb & 255) / 255.0F;
+        if (shaderMode) {
+            shaderVc.addVertex(shaderMatrix, (float) (x - cx), (float) (y - cy), (float) (z - cz))
+                    .setColor(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F))
+                    .setUv(u, v)
+                    .setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(LightTexture.FULL_BRIGHT)
+                    .setNormal(nx, ny, nz);
+            return;
+        }
         VertexConsumer c = buffer.addVertex((float) (x - cx), (float) (y - cy), (float) (z - cz)).setUv(u, v).setColor(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F));
         if (hasNormal) {
             c.setNormal(nx, ny, nz);
