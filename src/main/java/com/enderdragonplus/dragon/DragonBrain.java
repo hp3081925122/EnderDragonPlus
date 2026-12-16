@@ -24,7 +24,7 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.DragonPhaseInstance;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.feature.EndPodiumFeature;
+import net.minecraft.world.level.dimension.end.EnderDragonFight;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -237,7 +237,7 @@ public final class DragonBrain {
             return;
         }
         entity.push(x * scale, y * scale, z * scale);
-        entity.hurtMarked = true;
+        entity.needsSync = true;
     }
 
     public static void pull(LivingEntity entity, Vec3 velocity) {
@@ -247,7 +247,7 @@ public final class DragonBrain {
         }
         entity.push(velocity.x * scale, velocity.y * scale, velocity.z * scale);
         entity.fallDistance = 0.0F;
-        entity.hurtMarked = true;
+        entity.needsSync = true;
     }
 
     public void knockFrom(LivingEntity victim, Vec3 from, double horizontal, double vertical) {
@@ -265,7 +265,7 @@ public final class DragonBrain {
     }
 
     public Vec3 arenaCenter() {
-        BlockPos podium = EndPodiumFeature.getLocation(this.dragon.getFightOrigin());
+        BlockPos podium = EnderDragonFight.getPodiumLocation(this.dragon.getFightOrigin());
         double sum = 0.0;
         int count = 0;
         for (int i = 0; i < 8; i++) {

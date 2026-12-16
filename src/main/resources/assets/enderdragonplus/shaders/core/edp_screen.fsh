@@ -1,7 +1,8 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <minecraft:dynamictransforms.glsl>
-#moj_import <minecraft:projection.glsl>
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:projection.glsl>
 layout(std140) uniform EdpUniforms {
     vec4 EdpParams;
     vec4 EdpTint;
@@ -12,9 +13,9 @@ layout(std140) uniform EdpUniforms {
 
 uniform sampler2D Sampler0;
 
-in vec2 texCoord0;
+layout(location = 0) in vec2 texCoord0;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 void main() {
     vec2 uv = texCoord0;

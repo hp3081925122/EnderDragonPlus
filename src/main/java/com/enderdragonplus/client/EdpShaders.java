@@ -1,14 +1,14 @@
 package com.enderdragonplus.client;
 
 import com.enderdragonplus.EnderDragonPlus;
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -26,7 +26,8 @@ public final class EdpShaders {
             boolean normal = i >= 3 && !screen;
             // 26.2 启用 Reverse-Z 深度缓冲，非全屏特效需使用 GREATER_THAN_OR_EQUAL 深度测试
             var builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-                .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withLocation(EnderDragonPlus.id("pipeline/edp_" + i))
                 .withVertexShader(EnderDragonPlus.id("core/edp_" + (screen ? "screen" : normal ? "normal" : "tex")))
                 .withFragmentShader(EnderDragonPlus.id("core/edp_" + fragments[i]))
@@ -36,7 +37,7 @@ public final class EdpShaders {
                 .withBindGroupLayout(i == 5 ? BindGroupLayouts.SAMPLER0_SAMPLER1 : BindGroupLayouts.SAMPLER0)
                 .withDepthStencilState(screen ? java.util.Optional.empty() : java.util.Optional.of(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)))
                 .withCull(false);
-            if (!screen) builder.withColorTargetState(new ColorTargetState(i == 0 || i == 1 || i == 3 ? BlendFunction.LIGHTNING : BlendFunction.TRANSLUCENT));
+            builder.withColorTargetState(screen ? ColorTargetState.DEFAULT : new ColorTargetState(i == 0 || i == 1 || i == 3 ? BlendFunction.LIGHTNING : BlendFunction.TRANSLUCENT));
             PIPELINES[i] = builder.build();
         }
     }

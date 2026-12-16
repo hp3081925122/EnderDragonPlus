@@ -34,7 +34,7 @@ public final class EnderDragonPlus {
         DragonPhases.init();
         EdpItems.ITEMS.register(modBus);
         modBus.addListener(EdpItems::addToTabs);
-        container.registerConfig(ModConfig.Type.COMMON, EdpConfig.COMMON_SPEC);
+        container.registerConfig(ModConfig.Type.LOCAL, EdpConfig.COMMON_SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, EdpConfig.CLIENT_SPEC);
         modBus.addListener(this::registerPayloads);
         modBus.addListener(this::modifyAttributes);

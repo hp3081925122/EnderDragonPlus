@@ -103,7 +103,7 @@ public class ShieldAscensionPhase extends SkillPhase {
                 List<EndCrystal> found = level.getEntitiesOfClass(EndCrystal.class, spike.getTopBoundingBox());
                 EndCrystal crystal = found.isEmpty() ? this.spawnBetterCrystal(level, spike) : found.get(0);
                 if (crystal != null) {
-                    crystal.setInvulnerable(true);
+                    crystal.setPermanentlyInvulnerable(true);
                     crystal.setBeamTarget(BlockPos.containing(this.moveTarget));
                     this.crystals.add(crystal);
                 }
@@ -136,7 +136,7 @@ public class ShieldAscensionPhase extends SkillPhase {
             } else {
                 crystal = found.get(0);
             }
-            crystal.setInvulnerable(true);
+            crystal.setPermanentlyInvulnerable(true);
             crystal.setBeamTarget(beam);
             this.crystals.add(crystal);
         }
@@ -180,7 +180,7 @@ public class ShieldAscensionPhase extends SkillPhase {
         List<EndCrystal> alive = new ArrayList<>();
         for (EndCrystal crystal : this.crystals) {
             if (!crystal.isRemoved()) {
-                crystal.setInvulnerable(false);
+                crystal.setPermanentlyInvulnerable(false);
                 crystal.setBeamTarget(null);
                 alive.add(crystal);
             }
@@ -198,7 +198,7 @@ public class ShieldAscensionPhase extends SkillPhase {
     public void end() {
         for (EndCrystal crystal : this.crystals) {
             if (!crystal.isRemoved()) {
-                crystal.setInvulnerable(false);
+                crystal.setPermanentlyInvulnerable(false);
                 crystal.setBeamTarget(null);
             }
         }
