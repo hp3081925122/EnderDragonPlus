@@ -1,24 +1,26 @@
 package com.enderdragonplus.client;
 
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import net.minecraft.client.Minecraft;
+import org.hp.hpslib.render.screen.HpsSceneCopy;
 
+// 主帧缓冲色彩快照入口：复用 HPSlib 共享单帧快照，避免多模组重复分配全分辨率离屏纹理。
 public final class SceneCopy {
-    private static TextureTarget target;
-    private static boolean ready;
-    private SceneCopy() {}
-    public static void capture() {
-        var main = Minecraft.getInstance().getMainRenderTarget();
-        var source = RenderSystem.outputColorTextureOverride != null ? RenderSystem.outputColorTextureOverride.texture() : main.getColorTexture();
-        int width = source.getWidth(0), height = source.getHeight(0);
-        if (target == null) target = new TextureTarget("EDP scene copy", width, height, false);
-        else if (target.width != width || target.height != height) target.resize(width, height);
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(source, target.getColorTexture(), 0, 0, 0, 0, 0, width, height);
-        ready = true;
+    private SceneCopy() {
     }
-    public static boolean ready() { return ready && target != null; }
-    public static void invalidate() { ready = false; }
-    public static GpuTextureView texture() { return target.getColorTextureView(); }
+
+    public static void capture() {
+        HpsSceneCopy.capture();
+    }
+
+    public static boolean ready() {
+        return HpsSceneCopy.isReady();
+    }
+
+    public static void invalidate() {
+        HpsSceneCopy.invalidate();
+    }
+
+    public static GpuTextureView texture() {
+        return HpsSceneCopy.textureView();
+    }
 }

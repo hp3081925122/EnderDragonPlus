@@ -4,3 +4,8 @@ run
 logs
 .idea
 *.iml
+
+*迁移文档*.md
+迁移文档.md
+docs/迁移/
+

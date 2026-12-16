@@ -15,7 +15,7 @@ public abstract class GameRendererMixin {
         com.enderdragonplus.client.EdpGpu.beginFrame();
     }
 
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
     private void edp$screenEffects(net.minecraft.client.DeltaTracker tracker, boolean advanceGameTime, CallbackInfo ci) {
         if (Minecraft.getInstance().level != null) ScreenFx.render();
     }

@@ -8,6 +8,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 
 public final class VfxManager {
     private static final List<VfxInstance> INSTANCES = new ArrayList<>();
@@ -51,8 +52,27 @@ public final class VfxManager {
         ScreenFx.tick();
     }
 
+    public static void renderShader(SubmitCustomGeometryEvent event) {
+        if (!ShaderCompat.active() || INSTANCES.isEmpty()) {
+            return;
+        }
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Draw.setup(event.getLevelRenderState().cameraRenderState);
+        VISIBLE.clear();
+        for (VfxInstance instance : INSTANCES) {
+            if (!EdpConfig.OPTIMIZE_HEAVY_EFFECTS.get() || instance.visible(event.getLevelRenderState().cameraRenderState.cullFrustum)) {
+                VISIBLE.add(instance);
+            }
+        }
+        Draw.beginShaderFrame(event.getSubmitNodeCollector(), event.getPoseStack());
+        for (VfxInstance instance : VISIBLE) {
+            instance.render(partialTick);
+        }
+        Draw.endShaderFrame();
+    }
+
     public static void render(RenderLevelStageEvent.AfterLevel event) {
-        if (INSTANCES.isEmpty()) {
+        if (ShaderCompat.active() || INSTANCES.isEmpty()) {
             return;
         }
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);

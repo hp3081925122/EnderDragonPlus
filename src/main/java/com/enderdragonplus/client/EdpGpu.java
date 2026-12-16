@@ -5,8 +5,8 @@ import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.MeshData;
 import java.nio.ByteBuffer;
+import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DynamicUniformStorage;
 import org.joml.Matrix4f;
@@ -26,7 +26,7 @@ public final class EdpGpu {
     public static void draw(MeshData mesh, int pipeline, Vector4f params, Vector4f tint) {
         if (mesh == null) return;
         var mc = Minecraft.getInstance();
-        var target = mc.getMainRenderTarget();
+        var target = mc.gameRenderer.mainRenderTarget();
         var color = RenderSystem.outputColorTextureOverride != null ? RenderSystem.outputColorTextureOverride : target.getColorTextureView();
         var depth = RenderSystem.outputDepthTextureOverride != null ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView();
         float time = mc.level == null ? 0 : ((mc.level.getGameTime() % 24000L) + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 24000.0F;
@@ -45,21 +45,21 @@ public final class EdpGpu {
         encoder.writeToBuffer(vertices.slice(0, size), mesh.vertexBuffer());
         try (mesh) {
             var state = mesh.drawState();
-            var indices = RenderSystem.getSequentialBuffer(state.mode());
+            var indices = RenderSystem.getSequentialBuffer(state.primitiveTopology());
             var indexBuffer = indices.getBuffer(state.indexCount());
-            var noise = NoiseTexture.texture();
-            try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Ender Dragon Plus", color, OptionalInt.empty(), pipeline == 6 ? null : depth, OptionalDouble.empty())) {
+            var noise = NoiseTexture.textureView();
+            try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Ender Dragon Plus", color, Optional.empty(), pipeline == 6 ? null : depth, OptionalDouble.empty())) {
                 pass.setPipeline(EdpShaders.pipeline(pipeline));
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transform);
                 pass.setUniform("EdpUniforms", custom);
                 if (pipeline >= 5) {
                     pass.bindTexture("Sampler0", SceneCopy.texture(), RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR));
-                    if (pipeline == 5) pass.bindTexture("Sampler1", noise.getTextureView(), RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
-                } else pass.bindTexture("Sampler0", noise.getTextureView(), RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
-                pass.setVertexBuffer(0, vertices);
+                    if (pipeline == 5) pass.bindTexture("Sampler1", noise, RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+                } else pass.bindTexture("Sampler0", noise, RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+                pass.setVertexBuffer(0, vertices.slice(0, size));
                 pass.setIndexBuffer(indexBuffer, indices.type());
-                pass.drawIndexed(0, 0, state.indexCount(), 1);
+                pass.drawIndexed(state.indexCount(), 1, 0, 0, 0);
             }
         }
     }

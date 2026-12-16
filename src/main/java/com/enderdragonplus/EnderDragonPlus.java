@@ -8,7 +8,7 @@ import com.enderdragonplus.item.EdpItems;
 import com.enderdragonplus.network.VfxPayload;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -51,8 +51,8 @@ public final class EnderDragonPlus {
     }
 
     private void modifyAttributes(EntityAttributeModificationEvent event) {
-        if (!event.has(EntityType.ENDER_DRAGON, Attributes.ATTACK_DAMAGE)) {
-            event.add(EntityType.ENDER_DRAGON, Attributes.ATTACK_DAMAGE, 10.0);
+        if (!event.has(EntityTypes.ENDER_DRAGON, Attributes.ATTACK_DAMAGE)) {
+            event.add(EntityTypes.ENDER_DRAGON, Attributes.ATTACK_DAMAGE, 10.0);
         }
     }
 

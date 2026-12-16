@@ -1,15 +1,15 @@
 package com.enderdragonplus.client;
 
 import com.enderdragonplus.EdpConfig;
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 
 
 
 public final class ScreenFx {
+    private static final ByteBufferBuilder SCRATCH = new ByteBufferBuilder(4096);
     private static float flash;
     private static float chromatic;
     private static float vignette;
@@ -63,7 +63,8 @@ public final class ScreenFx {
         float r = ((vignetteColor >> 16) & 255) / 255.0F;
         float g = ((vignetteColor >> 8) & 255) / 255.0F;
         float b = (vignetteColor & 255) / 255.0F;
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        SCRATCH.clear();
+        BufferBuilder buffer = new BufferBuilder(SCRATCH, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
         buffer.addVertex(-1, 1, 0).setUv(0, 1);
         buffer.addVertex(-1, -1, 0).setUv(0, 0);
         buffer.addVertex(1, -1, 0).setUv(1, 0);
