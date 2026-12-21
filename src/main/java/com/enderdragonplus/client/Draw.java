@@ -23,6 +23,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.joml.Vector3f;
 
 public final class Draw {
@@ -61,7 +62,7 @@ public final class Draw {
         return result;
     }
 
-    private static float[] sphereMesh(int rings, int segments) {
+    static float[] sphereMesh(int rings, int segments) {
         long key = ((long) rings << 32) | (segments & 0xffffffffL);
         float[] result = SPHERES.get(key);
         if (result == null) {
@@ -211,9 +212,13 @@ public final class Draw {
         if (hasNormal) {
             format = DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL;
         }
-        SCRATCH.clear();
-        buffer = new BufferBuilder(SCRATCH, PrimitiveTopology.QUADS, format);
+        buffer = beginBuffer(format);
         return true;
+    }
+
+    static BufferBuilder beginBuffer(VertexFormat format) {
+        SCRATCH.clear();
+        return new BufferBuilder(SCRATCH, PrimitiveTopology.QUADS, format);
     }
 
     public static void end(float a, float b, float c, float d) {
@@ -226,7 +231,65 @@ public final class Draw {
         if (mesh == null) {
             return;
         }
-        EdpGpu.draw(mesh, current.ordinal(), new org.joml.Vector4f(a, b, c, d), new org.joml.Vector4f(1));
+        EdpGpu.draw(mesh, current.ordinal(), new Vector4f(a, b, c, d), new Vector4f(1));
+    }
+
+    private static boolean canCache(Material material) {
+        if (shaderMode || (material == Material.DISTORT && !SceneCopy.ready())) {
+            return false;
+        }
+        return true;
+    }
+
+    private static void drawMesh(EffectMesh mesh, Material material, double x, double y, double z,
+                                 float scale, int rgb, float alpha, float a, float b, float c, float d) {
+        float red = ((rgb >> 16) & 255) / 255.0F;
+        float green = ((rgb >> 8) & 255) / 255.0F;
+        float blue = (rgb & 255) / 255.0F;
+        // 保留动态顶点颜色原有的八位精度。
+        float opacity = (int) (Mth.clamp(alpha, 0.0F, 1.0F) * 255.0F) / 255.0F;
+        Matrix4f modelView = new Matrix4f(EdpGpu.MODEL_VIEW)
+                .translate((float) (x - cx), (float) (y - cy), (float) (z - cz)).scale(scale);
+        mesh.draw(modelView, material, new Vector4f(a, b, c, d), new Vector4f(red, green, blue, opacity));
+    }
+
+    public static void spherePass(Material material, Vec3 center, float radius, int rings, int segments,
+                                  int rgb, float alpha, float a, float b, float c, float d) {
+        if (radius > 0.0F && canCache(material)) {
+            drawMesh(EffectMesh.sphere(rings, segments), material, center.x, center.y, center.z,
+                    radius, rgb, alpha, a, b, c, d);
+        } else if (begin(material)) {
+            sphere(center, radius, rings, segments, rgb, alpha);
+            end(a, b, c, d);
+        }
+    }
+
+    public static void terrainPass(Material material, Vec3 center, float half, int cells, float lift,
+                                   int rgb, float alpha, float a, float b, float c, float d) {
+        if (cells > 0 && half > 0.0F && canCache(material) && sampleTerrain(center, half, cells, lift)) {
+            if (terrainFlat) {
+                if (terrainHeights[0] >= center.y - 16.0) {
+                    drawMesh(EffectMesh.plane(cells), material, center.x, terrainHeights[0], center.z,
+                            half, rgb, alpha, a, b, c, d);
+                }
+                return;
+            }
+            if (cells >= 16) {
+                EffectMesh mesh = EffectMesh.surface(center.x, center.y, center.z, half, cells, terrainHeights, frameNumber);
+                if (mesh != null) {
+                    drawMesh(mesh, material, center.x, center.y, center.z, half, rgb, alpha, a, b, c, d);
+                    return;
+                }
+            }
+        }
+        if (begin(material)) {
+            if (cells == 0) {
+                ground(center, half, rgb, alpha);
+            } else {
+                terrain(center, half, cells, lift, rgb, alpha);
+            }
+            end(a, b, c, d);
+        }
     }
 
     public static void normal(double x, double y, double z) {
@@ -293,10 +356,29 @@ public final class Draw {
         vertex(center.x + half, y, center.z - half, 1.0F, 0.0F, rgb, alpha);
     }
 
-    public static void terrain(Vec3 center, float half, int cells, float lift, int rgb, float alpha) {
+    // 重叠印记只在本帧共享方块列高度，碰撞时重新读取地形。
+    private static final long[] COLUMN_KEYS = new long[8192];
+    private static final long[] COLUMN_FRAMES = new long[COLUMN_KEYS.length];
+    private static final int[] COLUMN_HEIGHTS = new int[COLUMN_KEYS.length];
+    private static boolean terrainFlat;
+
+    private static int columnHeight(ClientLevel level, int x, int z) {
+        int slot = (x * 73471 ^ z * 91283) & (COLUMN_KEYS.length - 1);
+        long key = ((long) x << 32) | (z & 0xffffffffL);
+        if (frameNumber != 0 && COLUMN_FRAMES[slot] == frameNumber && COLUMN_KEYS[slot] == key) {
+            return COLUMN_HEIGHTS[slot];
+        }
+        int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        COLUMN_KEYS[slot] = key;
+        COLUMN_FRAMES[slot] = frameNumber;
+        COLUMN_HEIGHTS[slot] = height;
+        return height;
+    }
+
+    private static boolean sampleTerrain(Vec3 center, float half, int cells, float lift) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
-            return;
+            return false;
         }
         int n = cells + 1;
         if (terrainHeights.length < n * n) {
@@ -308,6 +390,7 @@ public final class Draw {
         double z0 = center.z - half;
         if (terrainFrame != frameNumber || terrainX != center.x || terrainZ != center.z
                 || terrainHalf != half || terrainCells != cells || terrainLift != lift) {
+            terrainFlat = true;
             int previousX = Integer.MIN_VALUE;
             for (int i = 0; i < n; i++) {
                 int x = Mth.floor(x0 + i * step);
@@ -319,7 +402,10 @@ public final class Draw {
                     } else if (j > 0 && z == previousZ) {
                         heights[i * n + j] = heights[i * n + j - 1];
                     } else {
-                        heights[i * n + j] = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + lift;
+                        heights[i * n + j] = columnHeight(level, x, z) + lift;
+                    }
+                    if (heights[i * n + j] != heights[0]) {
+                        terrainFlat = false;
                     }
                     previousZ = z;
                 }
@@ -332,6 +418,18 @@ public final class Draw {
             terrainCells = cells;
             terrainLift = lift;
         }
+        return true;
+    }
+
+    public static void terrain(Vec3 center, float half, int cells, float lift, int rgb, float alpha) {
+        if (!sampleTerrain(center, half, cells, lift)) {
+            return;
+        }
+        int n = cells + 1;
+        double[] heights = terrainHeights;
+        double step = half * 2.0 / cells;
+        double x0 = center.x - half;
+        double z0 = center.z - half;
         double floor = center.y - 16.0;
         normal(0.0, 1.0, 0.0);
         for (int i = 0; i < cells; i++) {

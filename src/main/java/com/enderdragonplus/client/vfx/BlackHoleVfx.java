@@ -75,10 +75,8 @@ public final class BlackHoleVfx extends VfxInstance {
     @Override
     public void renderDistortion(float partialTick) {
         float s = this.scale(this.time(partialTick));
-        if (Draw.begin(Draw.Material.DISTORT)) {
-            Draw.sphere(this.pos, 7.5F * s, heavyDetail(16), heavyDetail(24), this.color, 1.0F);
-            Draw.end(0.08F, Draw.DISTORT_LENS, 1.0F, 0.0F);
-        }
+        Draw.spherePass(Draw.Material.DISTORT, this.pos, 7.5F * s, heavyDetail(16), heavyDetail(24), this.color, 1.0F,
+                0.08F, Draw.DISTORT_LENS, 1.0F, 0.0F);
         if (Draw.begin(Draw.Material.DISTORT)) {
             Draw.ring(this.pos, DISK_AXIS, 2.5F * s, 11.0F * s, heavyDetail(48), this.color, 1.0F, 1.0F, 1.0F);
             Draw.end(0.03F, Draw.DISTORT_BAND, 2.0F, 0.6F);
@@ -91,18 +89,14 @@ public final class BlackHoleVfx extends VfxInstance {
         float s = this.scale(t);
         float alpha = this.fade(partialTick, 0.0F, 3.0F);
         int hot = Draw.mix(this.color, 0xFFFFFF, 0.55F);
-        if (Draw.begin(Draw.Material.GROUND)) {
-            Draw.terrain(this.pos.subtract(0.0, 7.0, 0.0), this.radius, 24, 0.08F, this.color, alpha * s);
-            Draw.end(Draw.GROUND_DANGER, s, 0.3F, 0.0F);
-        }
+        Draw.terrainPass(Draw.Material.GROUND, this.pos.subtract(0.0, 7.0, 0.0), this.radius, 24, 0.08F, this.color, alpha * s,
+                Draw.GROUND_DANGER, s, 0.3F, 0.0F);
         if (Draw.begin(Draw.Material.ENERGY)) {
             Draw.billboard(this.pos, 16.0F * s, this.color, alpha * 0.8F);
             Draw.end(0.4F, 2.0F, 1.2F, Draw.MODE_RADIAL);
         }
-        if (Draw.begin(Draw.Material.SPHERE_ALPHA)) {
-            Draw.sphere(this.pos, 2.4F * s, heavyDetail(16), heavyDetail(24), this.color, alpha);
-            Draw.end(Draw.SPHERE_DARK, 3.0F, 3.0F, 0.5F);
-        }
+        Draw.spherePass(Draw.Material.SPHERE_ALPHA, this.pos, 2.4F * s, heavyDetail(16), heavyDetail(24), this.color, alpha,
+                Draw.SPHERE_DARK, 3.0F, 3.0F, 0.5F);
         if (Draw.begin(Draw.Material.ENERGY)) {
             Draw.ring(this.pos, DISK_AXIS, 2.6F * s, 9.5F * s, heavyDetail(64), this.color, alpha, alpha * 0.2F, 3.0F);
             Draw.end(-0.9F, 5.0F, 1.0F, Draw.MODE_RING);
