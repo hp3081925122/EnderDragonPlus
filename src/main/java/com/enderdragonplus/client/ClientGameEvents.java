@@ -19,6 +19,11 @@ public final class ClientGameEvents {
     }
 
     @SubscribeEvent
+    public static void onRenderParticles(RenderLevelStageEvent.AfterTranslucentParticles event) {
+        VfxManager.renderShader(event);
+    }
+
+    @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent.AfterLevel event) {
         VfxManager.render(event);
     }

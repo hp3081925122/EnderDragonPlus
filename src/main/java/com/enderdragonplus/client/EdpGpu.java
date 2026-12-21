@@ -25,42 +25,46 @@ public final class EdpGpu {
     }
     public static void draw(MeshData mesh, int pipeline, Vector4f params, Vector4f tint) {
         if (mesh == null) return;
+        try (mesh) {
+            var encoder = RenderSystem.getDevice().createCommandEncoder();
+            int size = mesh.vertexBuffer().remaining();
+            if (nextBuffer == VERTICES.size()) VERTICES.add(null);
+            GpuBuffer vertices = VERTICES.get(nextBuffer);
+            if (vertices == null || vertices.size() < size) {
+                if (vertices != null) vertices.close();
+                vertices = RenderSystem.getDevice().createBuffer(() -> "EDP vertices", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, java.lang.Math.max(4096, Integer.highestOneBit(size - 1) << 1));
+                VERTICES.set(nextBuffer, vertices);
+            }
+            nextBuffer++;
+            encoder.writeToBuffer(vertices.slice(0, size), mesh.vertexBuffer());
+            drawBuffer(vertices, size, mesh.drawState(), pipeline, params, tint, MODEL_VIEW);
+        }
+    }
+
+    static void drawBuffer(GpuBuffer vertices, int size, MeshData.DrawState state, int pipeline,
+                           Vector4f params, Vector4f tint, Matrix4f modelView) {
         var mc = Minecraft.getInstance();
         var target = mc.getMainRenderTarget();
         var color = RenderSystem.outputColorTextureOverride != null ? RenderSystem.outputColorTextureOverride : target.getColorTextureView();
         var depth = RenderSystem.outputDepthTextureOverride != null ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView();
         float time = mc.level == null ? 0 : ((mc.level.getGameTime() % 24000L) + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 24000.0F;
         var custom = UNIFORMS.writeUniform(new Params(params, tint, color.texture().getWidth(0), color.texture().getHeight(0), time));
-        var transform = RenderSystem.getDynamicUniforms().writeTransform(MODEL_VIEW, new Vector4f(1), new Vector3f(), new Matrix4f());
-        var encoder = RenderSystem.getDevice().createCommandEncoder();
-        int size = mesh.vertexBuffer().remaining();
-        if (nextBuffer == VERTICES.size()) VERTICES.add(null);
-        GpuBuffer vertices = VERTICES.get(nextBuffer);
-        if (vertices == null || vertices.size() < size) {
-            if (vertices != null) vertices.close();
-            vertices = RenderSystem.getDevice().createBuffer(() -> "EDP vertices", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, java.lang.Math.max(4096, Integer.highestOneBit(size - 1) << 1));
-            VERTICES.set(nextBuffer, vertices);
-        }
-        nextBuffer++;
-        encoder.writeToBuffer(vertices.slice(0, size), mesh.vertexBuffer());
-        try (mesh) {
-            var state = mesh.drawState();
-            var indices = RenderSystem.getSequentialBuffer(state.mode());
-            var indexBuffer = indices.getBuffer(state.indexCount());
-            var noise = NoiseTexture.texture();
-            try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Ender Dragon Plus", color, OptionalInt.empty(), pipeline == 6 ? null : depth, OptionalDouble.empty())) {
-                pass.setPipeline(EdpShaders.pipeline(pipeline));
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transform);
-                pass.setUniform("EdpUniforms", custom);
-                if (pipeline >= 5) {
-                    pass.bindTexture("Sampler0", SceneCopy.texture(), RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR));
-                    if (pipeline == 5) pass.bindTexture("Sampler1", noise.getTextureView(), RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
-                } else pass.bindTexture("Sampler0", noise.getTextureView(), RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
-                pass.setVertexBuffer(0, vertices);
-                pass.setIndexBuffer(indexBuffer, indices.type());
-                pass.drawIndexed(0, 0, state.indexCount(), 1);
-            }
+        var transform = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1), new Vector3f(), new Matrix4f());
+        var indices = RenderSystem.getSequentialBuffer(state.mode());
+        var indexBuffer = indices.getBuffer(state.indexCount());
+        var noise = NoiseTexture.textureView();
+        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Ender Dragon Plus", color, OptionalInt.empty(), pipeline == 6 ? null : depth, OptionalDouble.empty())) {
+            pass.setPipeline(EdpShaders.pipeline(pipeline));
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transform);
+            pass.setUniform("EdpUniforms", custom);
+            if (pipeline >= 5) {
+                pass.bindTexture("Sampler0", SceneCopy.texture(), RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+                if (pipeline == 5) pass.bindTexture("Sampler1", noise, RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+            } else pass.bindTexture("Sampler0", noise, RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+            pass.setVertexBuffer(0, vertices);
+            pass.setIndexBuffer(indexBuffer, indices.type());
+            pass.drawIndexed(0, 0, state.indexCount(), 1);
         }
     }
 }

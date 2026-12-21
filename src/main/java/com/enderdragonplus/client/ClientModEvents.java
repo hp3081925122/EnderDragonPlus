@@ -14,6 +14,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterShaders(RegisterRenderPipelinesEvent event) {
         EdpShaders.register(event);
+        ShaderCompat.register(event);
         event.registerPipeline(EdpDragonRenderTypes.EYES);
     }
 

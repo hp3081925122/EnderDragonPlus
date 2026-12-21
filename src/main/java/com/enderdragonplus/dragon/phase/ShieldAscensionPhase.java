@@ -22,8 +22,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.feature.EndSpikeFeature;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 
 public class ShieldAscensionPhase extends SkillPhase {
     public static final float SHIELD_RADIUS = 9.0F;
@@ -96,6 +98,18 @@ public class ShieldAscensionPhase extends SkillPhase {
         if (!EdpConfig.SHIELD_REVIVE_CRYSTALS.get() || level.dimension() != Level.END) {
             return;
         }
+        if (ModList.get().isLoaded("betterendisland")) {
+            for (EndSpikeFeature.EndSpike spike : EndSpikeFeature.getSpikesForLevel(level)) {
+                List<EndCrystal> found = level.getEntitiesOfClass(EndCrystal.class, spike.getTopBoundingBox());
+                EndCrystal crystal = found.isEmpty() ? this.spawnBetterCrystal(level, spike) : found.get(0);
+                if (crystal != null) {
+                    crystal.setInvulnerable(true);
+                    crystal.setBeamTarget(BlockPos.containing(this.moveTarget));
+                    this.crystals.add(crystal);
+                }
+            }
+            return;
+        }
         BlockPos beam = BlockPos.containing(this.moveTarget);
         int revived = 0;
         for (EndSpikeFeature.EndSpike spike : EndSpikeFeature.getSpikesForLevel(level)) {
@@ -126,6 +140,40 @@ public class ShieldAscensionPhase extends SkillPhase {
             crystal.setBeamTarget(beam);
             this.crystals.add(crystal);
         }
+    }
+
+    private EndCrystal spawnBetterCrystal(ServerLevel level, EndSpikeFeature.EndSpike spike) {
+        int x = spike.getCenterX();
+        int z = spike.getCenterZ();
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        BlockPos support = null;
+        for (int y = top; y >= Math.max(level.getMinY(), top - 48); y--) {
+            BlockPos candidate = new BlockPos(x, y, z);
+            if (level.getBlockState(candidate).is(Blocks.BEDROCK)
+                    || level.getBlockState(candidate).is(Blocks.OBSIDIAN)
+                    || level.getBlockState(candidate).is(Blocks.CRYING_OBSIDIAN)) {
+                support = candidate;
+                break;
+            }
+        }
+        if (support == null) {
+            return null;
+        }
+        EndCrystal crystal = EntityType.END_CRYSTAL.create(level, net.minecraft.world.entity.EntitySpawnReason.STRUCTURE);
+        if (crystal == null) {
+            return null;
+        }
+        crystal.setShowBottom(false);
+        crystal.snapTo(x + 0.5, support.getY() + 1.0, z + 0.5, this.dragon.getRandom().nextFloat() * 360.0F, 0.0F);
+        level.addFreshEntity(crystal);
+        CompoundTag data = new CompoundTag();
+        VfxPayload.putVec(data, "pos", crystal.position());
+        data.putInt("delay", 4);
+        data.putFloat("radius", 2.5F);
+        data.putInt("color", this.brain().stageColor());
+        this.brain().sendVfx(VfxPayload.STORM_STRIKE, data);
+        this.brain().playSound(crystal.position(), SoundEvents.RESPAWN_ANCHOR_CHARGE, 4.0F, 0.8F);
+        return crystal;
     }
 
     private void explodeCrystals() {

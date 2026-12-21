@@ -36,6 +36,7 @@ file('gradle.properties').withReader('UTF-8') { metadataProperties.load(it) }
 tasks.named('processResources', ProcessResources).configure {
     filteringCharset = 'UTF-8'
     def replaceProperties = [
+            hpslib_version_range: project.hpslib_version_range,
             minecraft_version      : project.minecraft_version,
             minecraft_version_range: project.minecraft_version_range,
             neo_version_range      : project.neo_version_range,
@@ -51,4 +52,8 @@ tasks.named('processResources', ProcessResources).configure {
     filesMatching('META-INF/neoforge.mods.toml') {
         expand replaceProperties
     }
+}
+
+dependencies {
+    implementation "org.hp.hpslib:hpslib:${project.hpslib_version}"
 }

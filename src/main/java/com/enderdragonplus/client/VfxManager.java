@@ -23,6 +23,7 @@ public final class VfxManager {
     }
 
     public static void clear() {
+        EffectMesh.clear();
         VISIBLE.clear();
         INSTANCES.clear();
         PENDING.clear();
@@ -51,8 +52,27 @@ public final class VfxManager {
         ScreenFx.tick();
     }
 
+    public static void renderShader(RenderLevelStageEvent.AfterTranslucentParticles event) {
+        if (!ShaderCompat.active() || INSTANCES.isEmpty()) {
+            return;
+        }
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Draw.setup(event.getLevelRenderState().cameraRenderState);
+        VISIBLE.clear();
+        for (VfxInstance instance : INSTANCES) {
+            if (!EdpConfig.OPTIMIZE_HEAVY_EFFECTS.get() || instance.visible(event.getLevelRenderState().cameraRenderState.cullFrustum)) {
+                VISIBLE.add(instance);
+            }
+        }
+        Draw.beginShaderFrame(event.getPoseStack().last().pose());
+        for (VfxInstance instance : VISIBLE) {
+            instance.render(partialTick);
+        }
+        Draw.endShaderFrame();
+    }
+
     public static void render(RenderLevelStageEvent.AfterLevel event) {
-        if (INSTANCES.isEmpty()) {
+        if (ShaderCompat.active() || INSTANCES.isEmpty()) {
             return;
         }
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
