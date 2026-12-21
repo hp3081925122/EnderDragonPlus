@@ -25,7 +25,7 @@ void main() {
     vec4 viewPos = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * viewPos;
     texCoord0 = UV0;
-    vertexColor = Color;
+    vertexColor = Color * EdpTint;
     viewNormal = normalize(mat3(ModelViewMat) * Normal);
     viewDir = normalize(-viewPos.xyz);
 }

@@ -22,14 +22,15 @@ public final class ShockwaveVfx extends VfxInstance {
         this.radius = radius;
         this.color = color;
         this.sphere = sphere;
-        double extent = radius * 1.1 + 2.0;
+        // 同时覆盖最外侧扭曲环和朝向相机的闪光四边形。
+        double extent = Math.max(radius * 1.1 + 2.0, 1.0 + (radius * 0.8 + 2.0) * 0.708);
         this.bounds = new AABB(pos.x - extent, pos.y - extent, pos.z - extent,
                 pos.x + extent, pos.y + extent, pos.z + extent);
     }
 
     @Override
     public boolean visible(Frustum frustum) {
-        return this.radius <= 2.5F || frustum == null || frustum.isVisible(this.bounds);
+        return frustum == null || frustum.isVisible(this.bounds);
     }
 
     private int detail(int value) {
@@ -71,10 +72,11 @@ public final class ShockwaveVfx extends VfxInstance {
         float height = this.radius * 0.18F * (1.0F - k) + 0.5F;
         if (Draw.begin(Draw.Material.SPHERE)) {
             Draw.cylinder(this.pos, this.pos.add(0.0, height, 0.0), r, this.detail(48), this.color, a * 0.8F, 2.0F);
-            if (this.sphere) {
-                Draw.sphere(this.pos, r * 0.7F, this.detail(16), this.detail(32), this.color, a * 0.7F);
-            }
             Draw.end(Draw.SPHERE_SHELL, 2.5F, 2.0F, 0.6F);
+        }
+        if (this.sphere) {
+            Draw.spherePass(Draw.Material.SPHERE, this.pos, r * 0.7F, this.detail(16), this.detail(32), this.color, a * 0.7F,
+                    Draw.SPHERE_SHELL, 2.5F, 2.0F, 0.6F);
         }
         if (k < 0.3F && Draw.begin(Draw.Material.ENERGY)) {
             Draw.billboard(this.pos.add(0.0, 1.0, 0.0), this.radius * 0.8F * (1.0F - k / 0.3F) + 2.0F, this.color, 1.0F - k / 0.3F);

@@ -72,10 +72,8 @@ public final class ShieldVfx extends VfxInstance {
             return;
         }
         float s = this.scale(partialTick);
-        if (Draw.begin(Draw.Material.DISTORT)) {
-            Draw.sphere(c, this.radius * 1.08F * s, 16, 24, this.color, s);
-            Draw.end(0.02F, Draw.DISTORT_LENS, 1.0F, 0.0F);
-        }
+        Draw.spherePass(Draw.Material.DISTORT, c, this.radius * 1.08F * s, 16, 24, this.color, s,
+                0.02F, Draw.DISTORT_LENS, 1.0F, 0.0F);
     }
 
     @Override
@@ -89,14 +87,10 @@ public final class ShieldVfx extends VfxInstance {
             return;
         }
         int hot = Draw.mix(this.color, 0xFFFFFF, 0.5F);
-        if (Draw.begin(Draw.Material.SPHERE)) {
-            Draw.sphere(c, this.radius * s, 20, 32, this.color, s);
-            Draw.end(Draw.SPHERE_SHIELD, 2.5F, 4.0F, 0.15F);
-        }
-        if (Draw.begin(Draw.Material.SPHERE)) {
-            Draw.sphere(c, this.radius * 0.35F * s, 10, 16, this.color, s * 0.7F);
-            Draw.end(Draw.SPHERE_ORB, 2.0F, 2.0F, 0.6F);
-        }
+        Draw.spherePass(Draw.Material.SPHERE, c, this.radius * s, 20, 32, this.color, s,
+                Draw.SPHERE_SHIELD, 2.5F, 4.0F, 0.15F);
+        Draw.spherePass(Draw.Material.SPHERE, c, this.radius * 0.35F * s, 10, 16, this.color, s * 0.7F,
+                Draw.SPHERE_ORB, 2.0F, 2.0F, 0.6F);
         if (this.crystals.isEmpty()) {
             return;
         }
