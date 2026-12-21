@@ -9,6 +9,13 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
+[[dependencies.${mod_id}]]
+modId="hpslib"
+type="required"
+versionRange="${hpslib_version_range}"
+ordering="AFTER"
+side="BOTH"
+
 [[mixins]]
 config="${mod_id}.mixins.json"
 

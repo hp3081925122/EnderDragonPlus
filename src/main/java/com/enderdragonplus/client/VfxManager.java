@@ -25,6 +25,7 @@ public final class VfxManager {
     }
 
     public static void clear() {
+        EffectMesh.clear();
         VISIBLE.clear();
         INSTANCES.clear();
         PENDING.clear();

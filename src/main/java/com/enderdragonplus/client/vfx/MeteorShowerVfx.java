@@ -100,10 +100,8 @@ public final class MeteorShowerVfx extends VfxInstance {
             if (t > impactTick) {
                 continue;
             }
-            if (Draw.begin(Draw.Material.GROUND)) {
-                Draw.terrain(this.impacts[i], this.radius, 6, 0.1F, this.color, 1.0F);
-                Draw.end(Draw.GROUND_WARNING, t / impactTick, 0.0F, 0.0F);
-            }
+            Draw.terrainPass(Draw.Material.GROUND, this.impacts[i], this.radius, 6, 0.1F, this.color, 1.0F,
+                    Draw.GROUND_WARNING, t / impactTick, 0.0F, 0.0F);
         }
         if (Draw.begin(Draw.Material.ENERGY)) {
             for (int i = 0; i < this.impacts.length; i++) {

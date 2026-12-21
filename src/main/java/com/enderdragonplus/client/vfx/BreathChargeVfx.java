@@ -39,10 +39,8 @@ public final class BreathChargeVfx extends VfxInstance {
             return;
         }
         float k = Mth.clamp(this.time(partialTick) / this.duration, 0.0F, 1.0F);
-        if (Draw.begin(Draw.Material.DISTORT)) {
-            Draw.sphere(mouth(dragon, partialTick), 1.0F + 2.0F * k, 10, 16, this.color, k);
-            Draw.end(0.03F, Draw.DISTORT_LENS, 1.0F, 0.0F);
-        }
+        Draw.spherePass(Draw.Material.DISTORT, mouth(dragon, partialTick), 1.0F + 2.0F * k, 10, 16, this.color, k,
+                0.03F, Draw.DISTORT_LENS, 1.0F, 0.0F);
     }
 
     @Override
@@ -75,9 +73,7 @@ public final class BreathChargeVfx extends VfxInstance {
             Draw.billboard(m, 0.8F + 1.5F * k, hot, alpha);
             Draw.end(0.8F, 3.0F, 1.6F, Draw.MODE_RADIAL);
         }
-        if (Draw.begin(Draw.Material.SPHERE)) {
-            Draw.sphere(m, 0.25F + 0.55F * k, 10, 16, this.color, alpha);
-            Draw.end(Draw.SPHERE_ORB, 2.0F, 3.0F, 0.8F);
-        }
+        Draw.spherePass(Draw.Material.SPHERE, m, 0.25F + 0.55F * k, 10, 16, this.color, alpha,
+                Draw.SPHERE_ORB, 2.0F, 3.0F, 0.8F);
     }
 }

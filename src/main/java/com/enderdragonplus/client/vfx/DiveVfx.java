@@ -44,14 +44,10 @@ public final class DiveVfx extends VfxInstance {
         }
         float k = t / total;
         float a = Math.min(1.0F, t / 6.0F);
-        if (Draw.begin(Draw.Material.GROUND)) {
-            Draw.terrain(this.mark, this.radius, 24, 0.08F, this.color, a);
-            Draw.end(Draw.GROUND_DANGER, k, 0.7F, 0.0F);
-        }
-        if (Draw.begin(Draw.Material.GROUND)) {
-            Draw.terrain(this.mark, this.radius * 0.35F, 8, 0.1F, this.color, a);
-            Draw.end(Draw.GROUND_WARNING, k, 0.0F, 0.0F);
-        }
+        Draw.terrainPass(Draw.Material.GROUND, this.mark, this.radius, 24, 0.08F, this.color, a,
+                Draw.GROUND_DANGER, k, 0.7F, 0.0F);
+        Draw.terrainPass(Draw.Material.GROUND, this.mark, this.radius * 0.35F, 8, 0.1F, this.color, a,
+                Draw.GROUND_WARNING, k, 0.0F, 0.0F);
         float pulse = 0.7F + 0.3F * Mth.sin(t * 1.2F);
         if (Draw.begin(Draw.Material.SPHERE)) {
             Draw.cylinder(this.mark, this.mark.add(0.0, PILLAR, 0.0), 0.8F + 1.2F * k, heavyDetail(24), this.color, a * 0.6F * pulse, 6.0F);
