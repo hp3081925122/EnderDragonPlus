@@ -1,12 +1,14 @@
 package com.enderdragonplus;
 
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraft.resources.ResourceLocation;
 
 public final class EdpConfig {
     public static final ForgeConfigSpec COMMON_SPEC;
     public static final ForgeConfigSpec CLIENT_SPEC;
 
     public static final ForgeConfigSpec.BooleanValue REQUIRE_SPECIAL_SUMMON;
+    public static final ForgeConfigSpec.ConfigValue<String> ENHANCED_LOOT_TABLE;
     public static final ForgeConfigSpec.DoubleValue MAX_HEALTH;
     public static final ForgeConfigSpec.DoubleValue ATTACK_DAMAGE;
     public static final ForgeConfigSpec.DoubleValue HEAD_CONTACT_MULTIPLIER;
@@ -68,6 +70,7 @@ public final class EdpConfig {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         b.comment("末影龙基础属性").push("dragon");
         REQUIRE_SPECIAL_SUMMON = b.comment("是否需要用终焉水晶特殊召唤才会出现加强版末影龙；false 时所有末影龙都是加强版").define("requireSpecialSummon", false);
+        ENHANCED_LOOT_TABLE = b.comment("强化版末影龙的物品战利品表路径，默认原版空表；不影响经验和龙蛋 / Enhanced dragon item loot table; defaults to the empty vanilla dragon table; does not affect experience or the dragon egg").define("enhancedLootTable", "minecraft:entities/ender_dragon", value -> value instanceof String id && !id.isBlank() && ResourceLocation.tryParse(id) != null);
         MAX_HEALTH = b.comment("末影龙最大生命值").defineInRange("maxHealth", 400.0, 1.0, 1000000.0);
         ATTACK_DAMAGE = b.comment("末影龙基础攻击力，所有技能伤害 = 基础攻击力 × 技能倍率").defineInRange("attackDamage", 10.0, 0.0, 10000.0);
         HEAD_CONTACT_MULTIPLIER = b.comment("头部撞击伤害倍率").defineInRange("headContactMultiplier", 1.0, 0.0, 100.0);

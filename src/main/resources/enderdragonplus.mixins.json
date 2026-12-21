@@ -6,6 +6,7 @@
   "mixins": [
     "EnderDragonPhaseInvoker",
     "EnderDragonMixin",
+    "DragonLootMixin",
     "EndDragonFightMixin",
     "DragonHoldingPatternPhaseMixin"
   ],

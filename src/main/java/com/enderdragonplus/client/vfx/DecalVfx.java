@@ -34,12 +34,9 @@ public final class DecalVfx extends VfxInstance {
         return frustum == null || this.bounds == null || frustum.isVisible(this.bounds);
     }
 
-    private void shape(float half, int rgb, float alpha) {
-        if (half > 5.0F) {
-            Draw.terrain(this.pos, half, 16, 0.05F, rgb, alpha);
-        } else {
-            Draw.ground(this.pos, half, rgb, alpha);
-        }
+    private void shape(Draw.Material material, float half, int rgb, float alpha, int mode, float progress) {
+        Draw.terrainPass(material, this.pos, half, half > 5.0F ? 16 : 0, 0.05F, rgb, alpha,
+                mode, progress, this.seed, 0.0F);
     }
 
     @Override
@@ -50,21 +47,14 @@ public final class DecalVfx extends VfxInstance {
         float alpha = this.fade(partialTick, 0.0F, this.lifetime * 0.35F);
         float progress = t / this.lifetime;
         if (this.crack) {
-            if (Draw.begin(Draw.Material.GROUND)) {
-                this.shape(half, Draw.mix(this.color, 0xFFFFFF, 0.25F), alpha);
-                Draw.end(Draw.GROUND_CRACK, progress, this.seed, 0.0F);
-            }
+            this.shape(Draw.Material.GROUND, half, Draw.mix(this.color, 0xFFFFFF, 0.25F), alpha, Draw.GROUND_CRACK, progress);
             return;
         }
-        if (Draw.begin(Draw.Material.GROUND_ALPHA)) {
-            this.shape(half, this.color, alpha);
-            Draw.end(Draw.GROUND_SCORCH, progress, this.seed, 0.0F);
-        }
+        this.shape(Draw.Material.GROUND_ALPHA, half, this.color, alpha, Draw.GROUND_SCORCH, progress);
         float glow = EdpConfig.OPTIMIZE_HEAVY_EFFECTS.get()
                 ? Math.max(0.0F, Math.min(1.0F, (0.5F - progress) / 0.15F)) : 1.0F;
-        if (glow > 0.0F && Draw.begin(Draw.Material.GROUND)) {
-            this.shape(half, this.color, alpha * glow);
-            Draw.end(Draw.GROUND_SCORCH_GLOW, progress, this.seed, 0.0F);
+        if (glow > 0.0F) {
+            this.shape(Draw.Material.GROUND, half, this.color, alpha * glow, Draw.GROUND_SCORCH_GLOW, progress);
         }
     }
 }

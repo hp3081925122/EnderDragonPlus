@@ -15,6 +15,18 @@ public final class TintedVertexConsumer implements VertexConsumer {
         this.blue = color & 255;
     }
 
+    // 保留分两次取整的颜色计算，同时让底层缓冲区使用整顶点写入路径。
+    private static float tint(float channel, int factor) {
+        return ((int) (channel * 255.0F) * factor / 255) / 255.0F;
+    }
+
+    @Override
+    public void vertex(float x, float y, float z, float r, float g, float b, float alpha,
+                       float u, float v, int overlay, int light, float nx, float ny, float nz) {
+        delegate.vertex(x, y, z, tint(r, red), tint(g, green), tint(b, blue), alpha,
+                u, v, overlay, light, nx, ny, nz);
+    }
+
     @Override
     public VertexConsumer vertex(double x, double y, double z) {
         this.delegate.vertex(x, y, z);

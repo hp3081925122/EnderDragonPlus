@@ -1,44 +1,25 @@
 package com.enderdragonplus.client;
 
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
-import net.minecraft.client.Minecraft;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
+import org.hp.hpslib.render.screen.HpsSceneCopy;
 
+// 主帧缓冲色彩快照入口：复用 HPSlib 共享单帧快照，避免多模组重复分配全分辨率离屏纹理。
 public final class SceneCopy {
-    private static TextureTarget target;
-    private static boolean ready;
-
     private SceneCopy() {
     }
 
     public static void capture() {
-        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        if (target == null) {
-            target = new TextureTarget(main.width, main.height, false, Minecraft.ON_OSX);
-            target.setFilterMode(GL11.GL_LINEAR);
-        } else if (target.width != main.width || target.height != main.height) {
-            target.resize(main.width, main.height, Minecraft.ON_OSX);
-            target.setFilterMode(GL11.GL_LINEAR);
-        }
-        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, target.frameBufferId);
-        GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, target.width, target.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
-        main.bindWrite(false);
-        ready = true;
+        HpsSceneCopy.capture();
     }
 
     public static boolean ready() {
-        return ready && target != null;
+        return HpsSceneCopy.isReady();
     }
 
     public static void invalidate() {
-        ready = false;
+        HpsSceneCopy.invalidate();
     }
 
     public static int textureId() {
-        return target.getColorTextureId();
+        return HpsSceneCopy.textureId();
     }
 }

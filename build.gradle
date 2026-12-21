@@ -74,6 +74,7 @@ mixin {
 }
 
 dependencies {
+    implementation "org.hp.hpslib:hpslib:${project.hpslib_version}"
     annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
     minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
     // 龙之研究兼容性测试所需的开发运行依赖。
@@ -88,6 +89,7 @@ file('gradle.properties').withReader('UTF-8') { metadataProperties.load(it) }
 tasks.named('processResources', ProcessResources).configure {
     filteringCharset = 'UTF-8'
     def replaceProperties = [
+            hpslib_version_range: project.hpslib_version_range,
             minecraft_version: project.minecraft_version,
             minecraft_version_range: project.minecraft_version_range,
             forge_version: project.forge_version,

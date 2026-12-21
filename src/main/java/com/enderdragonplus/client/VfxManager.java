@@ -28,6 +28,7 @@ public final class VfxManager {
     }
 
     public static void clear() {
+        EffectMesh.clear();
         worldViewReady = false;
         VISIBLE.clear();
         INSTANCES.clear();
@@ -58,6 +59,25 @@ public final class VfxManager {
     }
 
     public static void render(RenderLevelStageEvent event) {
+        if (ShaderCompat.active()) {
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || INSTANCES.isEmpty()) {
+                return;
+            }
+            float partialTick = event.getPartialTick();
+            Draw.setup(event.getCamera());
+            VISIBLE.clear();
+            for (VfxInstance instance : INSTANCES) {
+                if (!EdpConfig.OPTIMIZE_HEAVY_EFFECTS.get() || instance.visible(event.getFrustum())) {
+                    VISIBLE.add(instance);
+                }
+            }
+            Draw.beginShaderFrame(event.getPoseStack().last().pose());
+            for (VfxInstance instance : VISIBLE) {
+                instance.render(partialTick);
+            }
+            Draw.endShaderFrame();
+            return;
+        }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             worldView.set(event.getPoseStack().last().pose());
             worldViewReady = true;
