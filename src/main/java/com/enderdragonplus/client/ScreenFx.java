@@ -59,6 +59,10 @@ public final class ScreenFx {
         if (flash < 0.005F && chromatic < 0.005F && vignette < 0.005F) {
             return;
         }
+        // 开光影时跳过主帧缓冲拷贝与全屏闪白，避免破坏光影 HDR/Bloom 管线导致白屏。
+        if (ShaderCompat.active()) {
+            return;
+        }
         SceneCopy.capture();
         float r = ((vignetteColor >> 16) & 255) / 255.0F;
         float g = ((vignetteColor >> 8) & 255) / 255.0F;

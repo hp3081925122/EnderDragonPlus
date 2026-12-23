@@ -96,8 +96,16 @@ final class EffectMesh {
 
     private static boolean visibleCell(double[] heights, int i, int j, int n, double floor) {
         int k = i * n + j;
-        return heights[k] >= floor && heights[k + 1] >= floor
-                && heights[k + n] >= floor && heights[k + n + 1] >= floor;
+        double h00 = heights[k];
+        double h01 = heights[k + 1];
+        double h10 = heights[k + n];
+        double h11 = heights[k + n + 1];
+        if (h00 < floor || h01 < floor || h10 < floor || h11 < floor) {
+            return false;
+        }
+        double minH = Math.min(Math.min(h00, h01), Math.min(h10, h11));
+        double maxH = Math.max(Math.max(h00, h01), Math.max(h10, h11));
+        return maxH - minH <= 3.5;
     }
 
     private static EffectMesh get(int rings, int segments) {
