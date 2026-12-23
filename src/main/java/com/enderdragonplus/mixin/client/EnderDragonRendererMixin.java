@@ -2,6 +2,7 @@ package com.enderdragonplus.mixin.client;
 
 import com.enderdragonplus.EnderDragonPlus;
 import com.enderdragonplus.client.DragonStageClient;
+import com.enderdragonplus.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
@@ -79,13 +80,14 @@ public abstract class EnderDragonRendererMixin {
         float t = dragon.tickCount + partialTick;
         int rgb = DragonStageClient.color(this.edp$stage);
         float rage = DragonStageClient.rage(dragon.getId());
-        float cracks = glow * (0.85F + 0.15F * Mth.sin(t * 0.08F));
+        float shaderScale = ShaderCompat.active() ? 0.55F : 1.0F;
+        float cracks = glow * (0.85F + 0.15F * Mth.sin(t * 0.08F)) * shaderScale;
         if (rage > 0.0F) {
-            cracks = glow * (0.75F + 0.25F * Mth.sin(t * 0.25F));
+            cracks = glow * (0.75F + 0.25F * Mth.sin(t * 0.25F)) * shaderScale;
         }
         this.model.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(EDP_GLOW_CRACKS)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, edp$scale(rgb, cracks));
         if (rage > 0.01F) {
-            float veins = rage * (0.55F + 0.45F * Mth.sin(t * 0.25F + Mth.PI));
+            float veins = rage * (0.55F + 0.45F * Mth.sin(t * 0.25F + Mth.PI)) * shaderScale;
             this.model.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(EDP_GLOW_VEINS)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, edp$scale(rgb, veins));
         }
     }
