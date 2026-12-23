@@ -62,6 +62,26 @@ public final class ScreenFx {
         if (flash < 0.005F && chromatic < 0.005F && vignette < 0.005F) {
             return;
         }
+        // 开光影时跳过主帧缓冲拷贝与自定义全屏着色器，改用柔和安全覆盖层避免光影 HDR/Bloom 白屏。
+        if (ShaderCompat.active()) {
+            int w = graphics.guiWidth();
+            int h = graphics.guiHeight();
+            if (vignette >= 0.005F) {
+                int va = Math.min(90, (int) (vignette * 90.0F));
+                int edgeCol = (va << 24) | (vignetteColor & 0xFFFFFF);
+                int borderY = Math.max(8, h / 10);
+                int borderX = Math.max(8, w / 12);
+                graphics.fillGradient(0, 0, w, borderY, edgeCol, 0);
+                graphics.fillGradient(0, h - borderY, w, h, 0, edgeCol);
+                graphics.fill(0, borderY, borderX, h - borderY, ((va / 2) << 24) | (vignetteColor & 0xFFFFFF));
+                graphics.fill(w - borderX, borderY, w, h - borderY, ((va / 2) << 24) | (vignetteColor & 0xFFFFFF));
+            }
+            if (flash >= 0.005F) {
+                int fa = Math.min(72, (int) (flash * 72.0F));
+                graphics.fill(0, 0, w, h, (fa << 24) | 0xFFFFFF);
+            }
+            return;
+        }
         ShaderInstance shader = EdpShaders.screen;
         if (shader == null) {
             return;

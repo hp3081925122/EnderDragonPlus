@@ -21,13 +21,13 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Matrix4f;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 
 public final class Draw {
     private static long terrainFrame = Long.MIN_VALUE;
@@ -137,8 +137,21 @@ public final class Draw {
     private static boolean shaderMode;
     private static Matrix4f shaderMatrix;
     private static MultiBufferSource.BufferSource shaderSource;
-    private static VertexConsumer shaderVc;
     private static final Set<RenderType> SHADER_USED = new LinkedHashSet<>();
+    // 光影兼容延迟提交缓冲：先记录批次顶点，在 end(a,b,c,d) 获知具体模式后按遮罩纹理与菲涅尔参数提交。
+    private static int shaderVertCount;
+    private static float[] svx = new float[256];
+    private static float[] svy = new float[256];
+    private static float[] svz = new float[256];
+    private static float[] snx = new float[256];
+    private static float[] sny = new float[256];
+    private static float[] snz = new float[256];
+    private static float[] su = new float[256];
+    private static float[] sv = new float[256];
+    private static float[] sr = new float[256];
+    private static float[] sg = new float[256];
+    private static float[] sb = new float[256];
+    private static float[] sa = new float[256];
 
     private Draw() {
     }
@@ -176,16 +189,19 @@ public final class Draw {
     }
 
     public static void endShaderFrame() {
-        if (shaderSource != null) {
-            for (RenderType type : SHADER_USED) {
-                shaderSource.endBatch(type);
+        try {
+            if (shaderSource != null) {
+                for (RenderType type : SHADER_USED) {
+                    shaderSource.endBatch(type);
+                }
             }
+        } finally {
+            SHADER_USED.clear();
+            shaderVertCount = 0;
+            shaderSource = null;
+            shaderMatrix = null;
+            shaderMode = false;
         }
-        SHADER_USED.clear();
-        shaderVc = null;
-        shaderSource = null;
-        shaderMatrix = null;
-        shaderMode = false;
     }
 
     public static boolean begin(Material material) {
@@ -194,9 +210,7 @@ public final class Draw {
                 return false;
             }
             current = material;
-            RenderType type = material.additive ? ShaderCompat.additive(ShaderCompat.WHITE) : ShaderCompat.translucent(ShaderCompat.WHITE);
-            SHADER_USED.add(type);
-            shaderVc = shaderSource.getBuffer(type);
+            shaderVertCount = 0;
             return true;
         }
         if (shaderOf(material) == null) {
@@ -223,7 +237,8 @@ public final class Draw {
 
     public static void end(float a, float b, float c, float d) {
         if (shaderMode) {
-            shaderVc = null;
+            flushShaderBatch(current, a, b, c, d);
+            shaderVertCount = 0;
             return;
         }
         BufferBuilder.RenderedBuffer mesh = buffer.endOrDiscardIfEmpty();
@@ -233,6 +248,151 @@ public final class Draw {
         }
         prepare(current, a, b, c, d).safeGetUniform("EdpTint").set(1.0F, 1.0F, 1.0F, 1.0F);
         BufferUploader.drawWithShader(mesh);
+    }
+
+    private static void ensureShaderCapacity(int needed) {
+        if (needed <= svx.length) {
+            return;
+        }
+        int cap = Math.max(needed, svx.length * 2);
+        svx = Arrays.copyOf(svx, cap);
+        svy = Arrays.copyOf(svy, cap);
+        svz = Arrays.copyOf(svz, cap);
+        snx = Arrays.copyOf(snx, cap);
+        sny = Arrays.copyOf(sny, cap);
+        snz = Arrays.copyOf(snz, cap);
+        su = Arrays.copyOf(su, cap);
+        sv = Arrays.copyOf(sv, cap);
+        sr = Arrays.copyOf(sr, cap);
+        sg = Arrays.copyOf(sg, cap);
+        sb = Arrays.copyOf(sb, cap);
+        sa = Arrays.copyOf(sa, cap);
+    }
+
+    // 开光影时按材质与模式选择对应软边遮罩并压制 Bloom 过曝，球体类在顶点阶段计算视角菲涅尔。
+    private static void flushShaderBatch(Material material, float a, float b, float c, float d) {
+        if (shaderVertCount <= 0 || shaderSource == null) {
+            return;
+        }
+        ResourceLocation texture = ShaderCompat.WHITE;
+        boolean solid = false;
+        float colorScale = 1.0F;
+        float alphaScale = 1.0F;
+        int sphereMode = -1;
+        float fresnelPower = Math.max(b, 1.2F);
+
+        switch (material) {
+            case ENERGY -> {
+                if (d < 0.5F) {
+                    texture = ShaderCompat.STRIP;
+                    alphaScale = 0.72F;
+                } else if (d < 1.5F) {
+                    texture = ShaderCompat.RADIAL;
+                    alphaScale = 0.52F;
+                } else if (d < 2.5F) {
+                    texture = ShaderCompat.RING;
+                    alphaScale = 0.68F;
+                } else {
+                    texture = ShaderCompat.RIFT;
+                    alphaScale = 0.78F;
+                }
+            }
+            case GROUND, GROUND_ALPHA -> {
+                if (a < 0.5F) {
+                    texture = ShaderCompat.SCORCH;
+                    colorScale = 0.16F;
+                    alphaScale = 0.78F;
+                } else if (a < 1.5F) {
+                    texture = ShaderCompat.SCORCH_GLOW;
+                    alphaScale = 0.68F;
+                } else if (a < 2.5F) {
+                    texture = ShaderCompat.CRACK;
+                    alphaScale = 0.72F;
+                } else if (a < 3.5F) {
+                    texture = ShaderCompat.WARNING;
+                    alphaScale = 0.68F;
+                } else if (a < 4.5F) {
+                    texture = ShaderCompat.SAFE;
+                    alphaScale = 0.68F;
+                } else {
+                    texture = ShaderCompat.DANGER;
+                    alphaScale = 0.45F;
+                }
+            }
+            case SPHERE, SPHERE_ALPHA -> {
+                if (a < 0.5F) {
+                    texture = ShaderCompat.SHIELD;
+                    sphereMode = SPHERE_SHIELD;
+                } else if (a < 1.5F) {
+                    texture = ShaderCompat.WHITE;
+                    solid = true;
+                    sphereMode = SPHERE_DARK;
+                } else if (a < 2.5F) {
+                    texture = ShaderCompat.WHITE;
+                    sphereMode = SPHERE_ORB;
+                } else {
+                    texture = ShaderCompat.SHIELD;
+                    sphereMode = SPHERE_SHELL;
+                }
+            }
+            case DISTORT -> {
+                return;
+            }
+        }
+
+        RenderType type = solid ? ShaderCompat.solid(texture) : ShaderCompat.translucent(texture);
+        SHADER_USED.add(type);
+        VertexConsumer vc = shaderSource.getBuffer(type);
+        for (int i = 0; i < shaderVertCount; i++) {
+            float x = svx[i];
+            float y = svy[i];
+            float z = svz[i];
+            float r = sr[i] * colorScale;
+            float g = sg[i] * colorScale;
+            float bl = sb[i] * colorScale;
+            float al = sa[i] * alphaScale;
+
+            if (sphereMode >= 0) {
+                float dist = Mth.sqrt(x * x + y * y + z * z);
+                float facing = 0.0F;
+                if (dist > 1.0E-4F) {
+                    float inv = 1.0F / dist;
+                    facing = Mth.clamp(Math.abs(snx[i] * (-x * inv) + sny[i] * (-y * inv) + snz[i] * (-z * inv)), 0.0F, 1.0F);
+                }
+                float fres = 1.0F - facing;
+                float rim = (float) Math.pow(fres, Mth.clamp(fresnelPower, 1.4F, 4.0F));
+                if (sphereMode == SPHERE_SHIELD) {
+                    float lift = rim * rim * 0.35F;
+                    r = Mth.lerp(lift, r, 1.0F);
+                    g = Mth.lerp(lift, g, 1.0F);
+                    bl = Mth.lerp(lift, bl, 1.0F);
+                    al = sa[i] * (0.04F + 0.62F * rim);
+                } else if (sphereMode == SPHERE_DARK) {
+                    r *= rim;
+                    g *= rim;
+                    bl *= rim;
+                    al = 1.0F;
+                } else if (sphereMode == SPHERE_ORB) {
+                    float core = facing * facing;
+                    r = Mth.lerp(core * 0.45F, r, 1.0F);
+                    g = Mth.lerp(core * 0.45F, g, 1.0F);
+                    bl = Mth.lerp(core * 0.45F, bl, 1.0F);
+                    al = sa[i] * (0.34F * core + 0.22F * rim);
+                } else {
+                    float lift = rim * rim * 0.30F;
+                    r = Mth.lerp(lift, r, 1.0F);
+                    g = Mth.lerp(lift, g, 1.0F);
+                    bl = Mth.lerp(lift, bl, 1.0F);
+                    al = sa[i] * (0.03F + 0.42F * rim);
+                }
+            }
+
+            vc.vertex(shaderMatrix, x, y, z)
+                    .uv(su[i], sv[i])
+                    .color(Mth.clamp(r, 0.0F, 1.0F), Mth.clamp(g, 0.0F, 1.0F), Mth.clamp(bl, 0.0F, 1.0F), Mth.clamp(al, 0.0F, 1.0F))
+                    .uv2(LightTexture.FULL_BRIGHT)
+                    .endVertex();
+        }
     }
 
     private static ShaderInstance prepare(Material material, float a, float b, float c, float d) {
@@ -326,11 +486,20 @@ public final class Draw {
         float g = ((rgb >> 8) & 255) / 255.0F;
         float b = (rgb & 255) / 255.0F;
         if (shaderMode) {
-            shaderVc.vertex(shaderMatrix, (float) (x - cx), (float) (y - cy), (float) (z - cz))
-                    .uv(u, v)
-                    .color(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F))
-                    .uv2(LightTexture.FULL_BRIGHT)
-                    .endVertex();
+            int i = shaderVertCount++;
+            ensureShaderCapacity(shaderVertCount);
+            svx[i] = (float) (x - cx);
+            svy[i] = (float) (y - cy);
+            svz[i] = (float) (z - cz);
+            snx[i] = nx;
+            sny[i] = ny;
+            snz[i] = nz;
+            su[i] = u;
+            sv[i] = v;
+            sr[i] = r;
+            sg[i] = g;
+            sb[i] = b;
+            sa[i] = Mth.clamp(alpha, 0.0F, 1.0F);
             return;
         }
         VertexConsumer c = buffer.vertex((float) (x - cx), (float) (y - cy), (float) (z - cz)).uv(u, v).color(r, g, b, Mth.clamp(alpha, 0.0F, 1.0F));
@@ -457,6 +626,12 @@ public final class Draw {
                 double h11 = heights[(i + 1) * n + j + 1];
                 double h10 = heights[(i + 1) * n + j];
                 if (h00 < floor || h01 < floor || h11 < floor || h10 < floor) {
+                    continue;
+                }
+                double minH = Math.min(Math.min(h00, h01), Math.min(h11, h10));
+                double maxH = Math.max(Math.max(h00, h01), Math.max(h11, h10));
+                // 跳过高度差过大的立面（如末地黑曜石柱侧面），防止地面特效在柱身竖直拉伸成色块。
+                if (maxH - minH > 3.5) {
                     continue;
                 }
                 float u0 = i / (float) cells;
